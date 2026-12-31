@@ -73,16 +73,17 @@ stdio handshake on pull requests to `main`.
 macOS Apple Silicon, and macOS Intel. Each binary is tested as an MCP server
 before release.
 
-Download and extract the ZIP for your platform from
+Download the executable for your platform from
 [GitHub Releases](https://github.com/utsei/nerve/releases). Point your MCP
-client at the executable directly. Use `utsei-nerve.exe` on Windows.
+client at the downloaded file. On Linux and macOS, mark it executable with
+`chmod +x <downloaded-filename>` first.
 The binary uses stdin/stdout for MCP JSON-RPC and stderr for diagnostics.
 
 ```json
 {
   "mcpServers": {
     "utsei-nerve": {
-      "command": "/absolute/path/to/utsei-nerve",
+      "command": "/absolute/path/to/utsei-nerve-linux-x86_64",
       "env": {
         "RELAY_URL": "http://localhost:8080"
       }

@@ -63,22 +63,23 @@ jobs:
         env:
           NERVE_TEST_BINARY: ./package/${{ matrix.executable }}
         run: npm test
-      - name: Package release asset
+      - name: Stage standalone binary
         shell: bash
         env:
           EXECUTABLE: ${{ matrix.executable }}
-          ASSET: utsei-nerve-${{ matrix.target }}.zip
+          TARGET: ${{ matrix.target }}
         run: |
           test -s "package/$EXECUTABLE"
           mkdir -p release
-          cp LICENSE package/
-          cd package
-          python -m zipfile -c "../release/$ASSET" "$EXECUTABLE" LICENSE
-          python -m zipfile -t "../release/$ASSET"
+          asset="utsei-nerve-$TARGET"
+          if [[ "$EXECUTABLE" == *.exe ]]; then
+            asset="$asset.exe"
+          fi
+          cp "package/$EXECUTABLE" "release/$asset"
       - uses: actions/upload-artifact@v6
         with:
           name: utsei-nerve-${{ matrix.target }}
-          path: release/utsei-nerve-${{ matrix.target }}.zip
+          path: release/
           if-no-files-found: error
 
   release:
@@ -89,6 +90,9 @@ jobs:
     concurrency:
       group: nerve-release-${{ github.sha }}
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v5
         with:
           pattern: utsei-nerve-*
@@ -99,7 +103,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="nerve-$GITHUB_RUN_NUMBER-${GITHUB_SHA:0:12}"
-          assets=(release/utsei-nerve-{windows-x86_64,linux-x86_64,macos-arm64,macos-x86_64}.zip)
+          assets=(
+            release/utsei-nerve-windows-x86_64.exe
+            release/utsei-nerve-linux-x86_64
+            release/utsei-nerve-macos-arm64
+            release/utsei-nerve-macos-x86_64
+            LICENSE
+          )
           for asset in "${assets[@]}"; do
             test -s "$asset"
           done
