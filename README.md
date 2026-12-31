@@ -63,3 +63,30 @@ MCP Client Config:
 ```
 
 License: MIT
+
+## CI and releases
+
+[Nerve checks](.github/workflows/checks.yml) build TypeScript and test the MCP
+stdio handshake on pull requests to `main`.
+[Nerve release](.github/workflows/release.yml) reruns those checks on a push to
+`main` and publishes standalone binaries for Linux x86-64, Windows x86-64,
+macOS Apple Silicon, and macOS Intel. Each binary is tested as an MCP server
+before release.
+
+Download and extract the ZIP for your platform from
+[GitHub Releases](https://github.com/utsei/nerve/releases). Point your MCP
+client at the executable directly. Use `utsei-nerve.exe` on Windows.
+The binary uses stdin/stdout for MCP JSON-RPC and stderr for diagnostics.
+
+```json
+{
+  "mcpServers": {
+    "utsei-nerve": {
+      "command": "/absolute/path/to/utsei-nerve",
+      "env": {
+        "RELAY_URL": "http://localhost:8080"
+      }
+    }
+  }
+}
+```
