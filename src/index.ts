@@ -3,13 +3,14 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { registerCompanionTools } from "./module/core/features/companion/companion.tools.js";
 import { registerStageTools } from "./module/core/features/stage/stage.tools.js";
 import { RelayClient } from "./shared/api/relay-client.js";
+import packageInfo from "../package.json" with { type: "json" };
 import { env } from "./shared/config/env.js";
 
 const relay = new RelayClient(env.relayUrl);
 
 const server = new McpServer({
   name: "utsei-nerve",
-  version: "0.1.0",
+  version: packageInfo.version,
 });
 
 registerCompanionTools(server, relay);

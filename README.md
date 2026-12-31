@@ -91,3 +91,9 @@ The binary uses stdin/stdout for MCP JSON-RPC and stderr for diagnostics.
   }
 }
 ```
+
+Releases use semantic version tags such as `v1.0.0`. Before merging to
+`main`, bump the version in `package.json` for a new release. Use the patch
+number for fixes, the minor number for compatible features, and the major
+number for breaking changes. The release workflow skips versions that are
+already tagged.

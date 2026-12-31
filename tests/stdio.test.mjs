@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
+import packageInfo from "../package.json" with { type: "json" };
 
 test("Nerve serves MCP over stdio", { timeout: 10_000 }, async (t) => {
   const binary = process.env.NERVE_TEST_BINARY;
@@ -38,7 +39,7 @@ test("Nerve serves MCP over stdio", { timeout: 10_000 }, async (t) => {
       clientInfo: { name: "nerve-smoke-test", version: "1" },
     },
   });
-  assert.equal((await receive(1)).serverInfo.name, "utsei-nerve");
+  assert.deepEqual((await receive(1)).serverInfo, { name: "utsei-nerve", version: packageInfo.version });
   send({ method: "notifications/initialized" });
   send({ id: 2, method: "tools/list", params: {} });
   const { tools } = await receive(2);
