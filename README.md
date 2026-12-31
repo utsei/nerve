@@ -1,39 +1,42 @@
 # utsei/link
 
-TypeScript **MCP (Model Context Protocol)** server for **Utsei**. Connects AI clients (Claude, GPT, Gemini, and other MCP-compatible hosts) to your 3D companion via [`utsei/relay`](https://github.com/utsei/relay).
+TypeScript **MCP (Model Context Protocol)** server for **Utsei** following a modular structure (`src/shared`, `src/module/core/features`). Connects AI clients (Claude, GPT, Gemini, and other MCP-compatible hosts) to your 3D companion via [`utsei/relay`](https://github.com/utsei/relay).
 
-## Architecture
+## Project Structure
 
 ```
-Claude / GPT / Gemini
-        │  MCP (stdio)
-        ▼
-   utsei/link  (TypeScript)
-        │  REST Control API
-        ▼
-   utsei/relay (Go Gateway)
-        │  WebSocket Realtime API
-        ▼
-   utsei/stage (Godot 4 / GDScript)
+.
+├── Makefile
+├── package.json
+├── tsconfig.json
+└── src/
+    ├── index.ts
+    ├── shared/
+    │   ├── api/
+    │   │   └── relay-client.ts
+    │   └── config/
+    │       └── env.ts
+    └── module/
+        └── core/
+            └── features/
+                ├── companion/
+                │   └── companion.tools.ts
+                └── stage/
+                    └── stage.tools.ts
 ```
 
 ## Available MCP Tools
 
-| Tool | Description |
-| --- | --- |
-| `set_expression` | Change the character's facial expression (`name`, `intensity`) |
-| `play_motion` | Trigger an animation or gesture (`name`, optional `duration`) |
-| `look_at` | Point the character's gaze toward 3D coordinates (`x`, `y`, `z`) |
-| `speak` | Send dialogue text with an optional emotion tag |
-| `get_stage_status` | Query connected 3D stages and last event from `utsei/relay` |
+- `companion`: `set_expression`, `play_motion`, `look_at`, `speak`
+- `stage`: `get_stage_status`
 
 ## Quickstart
 
 ```bash
 cp .env.example .env
-npm install
-npm run build
-npm start
+make install
+make build
+make start
 ```
 
 ## MCP Client Configuration Example
@@ -51,12 +54,6 @@ npm start
   }
 }
 ```
-
-## Environment Variables
-
-| Variable | Default | Description |
-| --- | --- | --- |
-| `RELAY_URL` | `http://localhost:8080` | Base URL for `utsei/relay` REST Control API |
 
 ## License
 
