@@ -8,7 +8,7 @@ import { env } from "./shared/config/env.js";
 const relay = new RelayClient(env.relayUrl);
 
 const server = new McpServer({
-  name: "utsei-link",
+  name: "utsei-nerve",
   version: "0.1.0",
 });
 
@@ -21,6 +21,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("Failed to start utsei/link:", err);
+  console.error("Failed to start utsei/nerve:", err);
   process.exit(1);
 });

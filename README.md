@@ -1,6 +1,6 @@
-utsei/link is the TypeScript MCP (Model Context Protocol) server for Utsei.
+utsei/nerve is the TypeScript MCP (Model Context Protocol) server for Utsei.
 It connects AI clients such as Claude, GPT, and Gemini to a 3D companion
-through utsei/relay.
+through utsei/core.
 
 Structure:
 ```text
@@ -20,7 +20,7 @@ set_expression    Set the character's facial expression (name, intensity)
 play_motion       Trigger a motion or gesture animation (name, duration)
 look_at           Point the character's gaze to coordinates (x, y, z)
 speak             Send dialogue text with an optional emotion tag
-get_stage_status  Query connected stages and last event from utsei/relay
+get_stage_status  Query connected clients and last event from utsei/core
 ```
 
 Quickstart:
@@ -33,16 +33,16 @@ make start
 
 Environment:
 ```text
-RELAY_URL         Base URL for utsei/relay (default: http://localhost:8080)
+RELAY_URL         Base URL for utsei/core (default: http://localhost:8080)
 ```
 
 MCP Client Config:
 ```json
 {
   "mcpServers": {
-    "utsei-link": {
+    "utsei-nerve": {
       "command": "node",
-      "args": ["/absolute/path/to/link/dist/index.js"],
+      "args": ["/absolute/path/to/nerve/dist/index.js"],
       "env": {
         "RELAY_URL": "http://localhost:8080"
       }
