@@ -1,4 +1,4 @@
-export type CommandType = "expression" | "motion" | "look_at" | "speak";
+export type CommandType = "expression" | "motion" | "pose" | "animation" | "look_at" | "speak";
 
 export interface RelayCommand {
   type: CommandType;

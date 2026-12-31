@@ -21,7 +21,9 @@ function registerTypedTool<T>(
 const EXPRESSION_DESC =
   "Facial expression name. Supported: neutral, happy, angry, sad, relaxed, surprised, blink, blinkLeft, blinkRight.";
 const MOTION_DESC =
-  "Body/head gesture name. Supported procedural gestures: idle, nod, shake, wave, bow, tilt (or any animation clip on the model).";
+  "Full-body/head/hand gesture name. Supported: idle, nod, shake, wave, bow, tilt, thumbs_up, peace, clap, raise_hand, shrug, cheer, think, point, hips, cross_arms, hug, salto (backflip), frontflip, jump, spin, dance (or any animation clip). If a requested motion is not listed here, invent it dynamically using play_animation keyframes!";
+const HAND_DESC =
+  "Optional hand preset: relaxed, open, fist, thumbs_up, peace, point.";
 
 const expressionSchema = {
   name: z.string().min(1).describe(EXPRESSION_DESC),
@@ -40,6 +42,52 @@ const motionSchema = {
     .positive()
     .optional()
     .describe("Optional duration in seconds before returning to idle"),
+};
+
+const poseSchema = {
+  bones: z
+    .record(z.string(), z.array(z.number()).length(3))
+    .optional()
+    .describe(
+      "Map of humanoid bone name to [x, y, z] Euler degrees in character space (+X left, +Y up, +Z forward). Bones: Hips, Spine, Chest, UpperChest, Neck, Head, Left/RightShoulder, Left/RightUpperArm, Left/RightLowerArm, Left/RightHand, Left/RightUpperLeg, Left/RightLowerLeg, Left/RightFoot, plus finger bones."
+    ),
+  left_hand: z.string().optional().describe(HAND_DESC),
+  right_hand: z.string().optional().describe(HAND_DESC),
+  duration: z
+    .number()
+    .positive()
+    .default(3)
+    .describe("Duration in seconds before smoothly returning to idle"),
+};
+
+const keyframeSchema = z.object({
+  time: z.number().min(0).describe("Timestamp in seconds from animation start"),
+  bones: z
+    .record(z.string(), z.array(z.number()).length(3))
+    .optional()
+    .describe("Map of humanoid bone name to [x, y, z] Euler degrees"),
+  position: z
+    .array(z.number())
+    .length(3)
+    .optional()
+    .describe("Optional root offset [x, y, z] in meters (e.g. [0, 0.8, 0] to jump)"),
+  rotation: z
+    .array(z.number())
+    .length(3)
+    .optional()
+    .describe("Optional root rotation [x, y, z] degrees around center of mass (e.g. [-360, 0, 0] for backflip, [0, 360, 0] for spin)"),
+  left_hand: z.string().optional().describe(HAND_DESC),
+  right_hand: z.string().optional().describe(HAND_DESC),
+  expression: z.string().optional().describe(EXPRESSION_DESC),
+});
+
+const animationSchema = {
+  name: z.string().default("custom").describe("Descriptive name for the custom animation"),
+  keyframes: z
+    .array(keyframeSchema)
+    .min(2)
+    .describe("Ordered keyframes smoothly interpolated across the entire 54-bone body and root transform"),
+  loop: z.boolean().default(false).describe("Whether to loop the animation continuously"),
 };
 
 const lookAtSchema = {
@@ -106,12 +154,61 @@ export function registerCompanionTools(server: McpServer, relay: RelayClient) {
   registerTypedTool<{ name: string; duration?: number }>(
     server,
     "play_motion",
-    "Play a body motion or head gesture on the 3D companion.",
+    "Play a built-in full-body gesture (wave, thumbs_up, peace, clap, shrug, cheer, think, point, hips, cross_arms, hug, salto/backflip, frontflip, jump, spin, dance, bow, nod, shake, tilt). If a motion is missing, compose it yourself using play_animation!",
     motionSchema,
     async ({ name, duration }) => {
       const result = await relay.sendCommand({
         type: "motion",
         payload: duration !== undefined ? { name, duration } : { name },
+      });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    }
+  );
+
+  registerTypedTool<{
+    bones?: Record<string, number[]>;
+    left_hand?: string;
+    right_hand?: string;
+    duration: number;
+  }>(
+    server,
+    "set_pose",
+    "Directly pose any humanoid bones (hips, torso, neck, arms, legs, feet, fingers) and/or hand presets on the 3D companion for custom static full-body poses.",
+    poseSchema,
+    async ({ bones, left_hand, right_hand, duration }) => {
+      const payload: Record<string, unknown> = { duration };
+      if (bones) payload.bones = bones;
+      if (left_hand) payload.left_hand = left_hand;
+      if (right_hand) payload.right_hand = right_hand;
+      const result = await relay.sendCommand({
+        type: "pose",
+        payload,
+      });
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    }
+  );
+
+  registerTypedTool<{
+    name: string;
+    keyframes: Array<{
+      time: number;
+      bones?: Record<string, number[]>;
+      position?: number[];
+      rotation?: number[];
+      left_hand?: string;
+      right_hand?: string;
+      expression?: string;
+    }>;
+    loop: boolean;
+  }>(
+    server,
+    "play_animation",
+    "Invent and play any custom multi-keyframe full-body animation (flips, dances, hugs, martial arts, custom gestures) across all 54 bones, root position/rotation, hand presets, and expressions.",
+    animationSchema,
+    async ({ name, keyframes, loop }) => {
+      const result = await relay.sendCommand({
+        type: "animation",
+        payload: { name, keyframes, loop },
       });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     }
