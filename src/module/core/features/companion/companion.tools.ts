@@ -21,7 +21,7 @@ function registerTypedTool<T>(
 const EXPRESSION_DESC =
   "Facial expression name. Supported: neutral, happy, angry, sad, relaxed, surprised, blink, blinkLeft, blinkRight.";
 const MOTION_DESC =
-  "Full-body/head/hand gesture name. Supported: idle, nod, shake, wave, bow, tilt, thumbs_up, peace, clap, raise_hand, shrug, cheer, think, point, hips, cross_arms, hug, salto (backflip), frontflip, jump, spin, dance (or any animation clip). For expressive or contextual motion, compose numeric keyframes even when a preset exists.";
+  "Full-body/head/hand gesture name. Supported: idle, nod, shake, wave, bow, tilt, thumbs_up, peace, clap, raise_hand, shrug, cheer, think, point, hips, cross_arms, hug, salto (backflip), frontflip, jump, spin, dance (or any animation clip). Prefer these built-in IK presets for common gestures, or omit motion/keyframes on normal chat so Body plays its natural speaking gesture.";
 const HAND_DESC =
   "Optional hand preset: relaxed, open, clap, fist, thumbs_up, peace, point.";
 
@@ -44,12 +44,15 @@ const motionSchema = {
     .describe("Optional duration in seconds before returning to idle"),
 };
 
+const BONE_AXES_DESC =
+  "Euler degrees [x, y, z] in character space (+X left, +Y up, +Z forward). Arm signs from T-pose: LeftUpperArm down=[0,0,-73], out=+Z, forward=-X or -Y (+X/+Y swings BACKWARD!). RightUpperArm down=[0,0,73], out=-Z, forward=-X or +Y (+X/-Y swings BACKWARD!).";
+
 const poseSchema = {
   bones: z
     .record(z.string(), z.array(z.number()).length(3))
     .optional()
     .describe(
-      "Map of humanoid bone name to [x, y, z] Euler degrees in character space (+X left, +Y up, +Z forward). Bones: Hips, Spine, Chest, UpperChest, Neck, Left/RightShoulder, Left/RightUpperArm, Left/RightLowerArm, Left/RightHand, Left/RightUpperLeg, Left/RightLowerLeg, Left/RightFoot, plus finger bones."
+      `Map of humanoid bone name to [x, y, z] ${BONE_AXES_DESC} Bones: Hips, Spine, Chest, UpperChest, Neck, Left/RightShoulder, Left/RightUpperArm, Left/RightLowerArm, Left/RightHand, Left/RightUpperLeg, Left/RightLowerLeg, Left/RightFoot, plus finger bones.`
     ),
   left_hand: z.string().optional().describe(HAND_DESC),
   right_hand: z.string().optional().describe(HAND_DESC),
@@ -65,7 +68,9 @@ const keyframeSchema = z.object({
   bones: z
     .record(z.string(), z.array(z.number()).length(3))
     .optional()
-    .describe("Local Euler offsets [x,y,z] in degrees. +X left, +Y up, +Z forward. Use Hips, Spine, Chest, UpperChest, Neck, Left/Right Shoulder, UpperArm, LowerArm, Hand, UpperLeg, LowerLeg, Foot or finger joints (e.g. RightIndexProximal, RightIndexIntermediate, RightIndexDistal, LeftThumbMetacarpal). Omit spaces in bone names."),
+    .describe(
+      `Local Euler offsets [x,y,z] in degrees. ${BONE_AXES_DESC} Use Hips, Spine, Chest, UpperChest, Neck, Left/Right Shoulder, UpperArm, LowerArm, Hand, UpperLeg, LowerLeg, Foot or finger joints (e.g. RightIndexProximal, RightIndexIntermediate, RightIndexDistal, LeftThumbMetacarpal). Omit spaces in bone names.`
+    ),
   position: z
     .array(z.number())
     .length(3)
@@ -254,10 +259,31 @@ export function registerCompanionTools(server: McpServer, relay: RelayClient) {
   }>(
     server,
     "perform",
-    "When chat or a direct request calls for movement, compose numeric keyframes to match the situation, even for known gestures like salto. Combine with speech, expression and gaze. Keyframes override motion and duration. Motion is then only a label.",
+    "Combine speech, expression, gaze, and optional motion/keyframes. When text is provided, gaze/motion/keyframes are bundled into speak so everything starts together with the audio. Prefer built-in IK motion presets (or omit motion/keyframes for normal chat so the natural speaking gesture plays); only compose custom keyframes when no preset fits. Keyframes override motion and duration.",
     performSchema,
     async ({ text, expression, intensity, motion, keyframes, loop, duration, look_x, look_y, look_z }) => {
       const results: Record<string, unknown> = {};
+
+      if (text) {
+        const speakPayload: Record<string, unknown> = { text, intensity };
+        if (expression) speakPayload.emotion = expression;
+        if (look_x !== undefined && look_y !== undefined && look_z !== undefined) {
+          speakPayload.look_at = { x: look_x, y: look_y, z: look_z };
+        }
+        if (keyframes) {
+          speakPayload.motion = motion ?? "custom";
+          speakPayload.keyframes = keyframes;
+          speakPayload.loop = loop;
+        } else if (motion) {
+          speakPayload.motion = motion;
+          if (duration !== undefined) speakPayload.duration = duration;
+        }
+        results.speak = await relay.sendCommand({
+          type: "speak",
+          payload: speakPayload,
+        });
+        return { content: [{ type: "text", text: JSON.stringify(results, null, 2) }] };
+      }
 
       if (look_x !== undefined && look_y !== undefined && look_z !== undefined) {
         results.look_at = await relay.sendCommand({
@@ -280,14 +306,6 @@ export function registerCompanionTools(server: McpServer, relay: RelayClient) {
         results.motion = await relay.sendCommand({
           type: "motion",
           payload: duration !== undefined ? { name: motion, duration } : { name: motion },
-        });
-      }
-      if (text) {
-        const speakPayload: Record<string, unknown> = { text, intensity };
-        if (expression) speakPayload.emotion = expression;
-        results.speak = await relay.sendCommand({
-          type: "speak",
-          payload: speakPayload,
         });
       }
 
