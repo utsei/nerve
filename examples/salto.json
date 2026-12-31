@@ -1,0 +1,13 @@
+{
+  "motion": "salto",
+  "text": "Siap!",
+  "keyframes": [
+    { "time": 0, "bones": { "LeftUpperArm": [0, 0, -73], "RightUpperArm": [0, 0, 73] } },
+    { "time": 0.2, "position": [0, -0.09, 0], "bones": { "Spine": [18, 0, 0], "LeftUpperLeg": [-27, 0, 0], "RightUpperLeg": [-27, 0, 0], "LeftLowerLeg": [54, 0, 0], "RightLowerLeg": [54, 0, 0], "LeftFoot": [-27, 0, 0], "RightFoot": [-27, 0, 0] } },
+    { "time": 0.35, "position": [0, 0, 0], "bones": { "Spine": [-8, 0, 0], "LeftUpperArm": [0, -30, 58], "RightUpperArm": [0, 30, -58], "LeftUpperLeg": [0, 0, 0], "RightUpperLeg": [0, 0, 0], "LeftLowerLeg": [0, 0, 0], "RightLowerLeg": [0, 0, 0], "LeftFoot": [0, 0, 0], "RightFoot": [0, 0, 0] } },
+    { "time": 0.76, "position": [0, 0.83, 0], "rotation": [-180, 0, 0], "left_hand": "fist", "right_hand": "fist", "bones": { "Spine": [25, 0, 0], "LeftUpperLeg": [-95, 0, 0], "RightUpperLeg": [-95, 0, 0], "LeftLowerLeg": [125, 0, 0], "RightLowerLeg": [125, 0, 0], "LeftUpperArm": [0, -70, -25], "RightUpperArm": [0, 70, 25] } },
+    { "time": 1.17, "position": [0, 0, 0], "rotation": [-360, 0, 0], "left_hand": "open", "right_hand": "open", "bones": { "Spine": [0, 0, 0], "LeftUpperLeg": [0, 0, 0], "RightUpperLeg": [0, 0, 0], "LeftLowerLeg": [0, 0, 0], "RightLowerLeg": [0, 0, 0], "LeftUpperArm": [0, 0, -25], "RightUpperArm": [0, 0, 25] } },
+    { "time": 1.3, "position": [0, -0.06, 0], "bones": { "LeftUpperLeg": [-22, 0, 0], "RightUpperLeg": [-22, 0, 0], "LeftLowerLeg": [44, 0, 0], "RightLowerLeg": [44, 0, 0], "LeftFoot": [-22, 0, 0], "RightFoot": [-22, 0, 0] } },
+    { "time": 1.65, "position": [0, 0, 0], "expression": "happy", "bones": { "LeftUpperLeg": [0, 0, 0], "RightUpperLeg": [0, 0, 0], "LeftLowerLeg": [0, 0, 0], "RightLowerLeg": [0, 0, 0], "LeftFoot": [0, 0, 0], "RightFoot": [0, 0, 0], "LeftUpperArm": [0, 0, -73], "RightUpperArm": [0, 0, 73] } }
+  ]
+}
