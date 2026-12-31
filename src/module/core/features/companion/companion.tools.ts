@@ -21,7 +21,7 @@ function registerTypedTool<T>(
 const EXPRESSION_DESC =
   "Facial expression name. Supported: neutral, happy, angry, sad, relaxed, surprised, blink, blinkLeft, blinkRight.";
 const MOTION_DESC =
-  "Full-body/head/hand gesture name. Supported: idle, nod, shake, wave, bow, tilt, thumbs_up, peace, clap, raise_hand, shrug, cheer, think, point, hips, cross_arms, hug, salto (backflip), frontflip, jump, spin, dance (or any animation clip). Prefer these built-in IK presets for common gestures, or omit motion/keyframes on normal chat so Body plays its natural speaking gesture.";
+  "Simple built-in gesture name. Supported: idle, nod, shake, wave (hi/hello), bow, tilt, thumbs_up, peace, clap, raise_hand, shrug, cheer, think, point, hips, cross_arms, hug, salto (backflip), frontflip, jump, spin (or any animation clip). Use these for simple gestures or omit motion/keyframes on normal chat for the natural speaking gesture. For creative routines like dances, walks, or custom choreography, compose keyframes with play_animation (or perform with keyframes) and plant_feet=true.";
 const HAND_DESC =
   "Optional hand preset: relaxed, open, clap, fist, thumbs_up, peace, point.";
 
@@ -45,15 +45,32 @@ const motionSchema = {
 };
 
 const BONE_AXES_DESC =
-  "Euler degrees [x, y, z] in character space (+X left, +Y up, +Z forward). Arm signs from T-pose: LeftUpperArm down=[0,0,-73], out=+Z, forward=-X or -Y (+X/+Y swings BACKWARD!). RightUpperArm down=[0,0,73], out=-Z, forward=-X or +Y (+X/-Y swings BACKWARD!).";
+  "Euler degrees [x, y, z] in character space (+X left, +Y up, +Z forward). Arms (from T-pose): LeftUpperArm down=[0,0,-73], out=+Z, forward=-X or -Y (+X/+Y swings BACK); RightUpperArm down=[0,0,73], out=-Z, forward=-X or +Y (+X/-Y swings BACK). Legs (standing): Left/RightUpperLeg forward/raise knee=-X, back=+X, step out Left=+Z / Right=-Z; Left/RightLowerLeg bend knee back=+X ONLY; Left/RightFoot point down/tiptoe=+X, lift toes=-X, roll=+/-Z, yaw=+/-Y; Left/RightToes curl down=+X, flex up=-X. Torso/head: Hips/Spine/Chest/UpperChest/Neck/Head lean forward=+X, twist left=+Y, tilt right=+Z.";
+
+const BONE_LIST_DESC =
+  "Hips, Spine, Chest, UpperChest, Neck, Head, Left/RightShoulder, Left/RightUpperArm, Left/RightLowerArm, Left/RightHand, Left/RightUpperLeg, Left/RightLowerLeg, Left/RightFoot, Left/RightToes, plus finger bones (e.g. RightIndexProximal, RightIndexIntermediate, RightIndexDistal, LeftThumbMetacarpal).";
 
 const poseSchema = {
   bones: z
     .record(z.string(), z.array(z.number()).length(3))
     .optional()
     .describe(
-      `Map of humanoid bone name to [x, y, z] ${BONE_AXES_DESC} Bones: Hips, Spine, Chest, UpperChest, Neck, Left/RightShoulder, Left/RightUpperArm, Left/RightLowerArm, Left/RightHand, Left/RightUpperLeg, Left/RightLowerLeg, Left/RightFoot, plus finger bones.`
+      `Map of humanoid bone name to [x, y, z] ${BONE_AXES_DESC} Bones: ${BONE_LIST_DESC}`
     ),
+  position: z
+    .array(z.number())
+    .length(3)
+    .optional()
+    .describe("Optional root offset [x, y, z] in meters"),
+  rotation: z
+    .array(z.number())
+    .length(3)
+    .optional()
+    .describe("Optional root rotation [x, y, z] in degrees around center of mass"),
+  plant_feet: z
+    .boolean()
+    .default(false)
+    .describe("Automatically keep the lowest foot or toe grounded on the floor for standing/bent-knee poses"),
   left_hand: z.string().optional().describe(HAND_DESC),
   right_hand: z.string().optional().describe(HAND_DESC),
   duration: z
@@ -69,7 +86,7 @@ const keyframeSchema = z.object({
     .record(z.string(), z.array(z.number()).length(3))
     .optional()
     .describe(
-      `Local Euler offsets [x,y,z] in degrees. ${BONE_AXES_DESC} Use Hips, Spine, Chest, UpperChest, Neck, Left/Right Shoulder, UpperArm, LowerArm, Hand, UpperLeg, LowerLeg, Foot or finger joints (e.g. RightIndexProximal, RightIndexIntermediate, RightIndexDistal, LeftThumbMetacarpal). Omit spaces in bone names.`
+      `Local Euler offsets [x,y,z] in degrees. ${BONE_AXES_DESC} Bones: ${BONE_LIST_DESC} Omit spaces in bone names.`
     ),
   position: z
     .array(z.number())
@@ -91,8 +108,12 @@ const animationSchema = {
   keyframes: z
     .array(keyframeSchema)
     .min(2)
-    .describe("Start at time 0, increase time in seconds. Omitted channels hold their previous values. Include a recovery pose. Example backflip: position Y 0, -0.08, 0.9, 0, -0.06, 0 and rotation X 0, 0, -180, -360, -360, -360."),
+    .describe("Start at time 0, increase time in seconds. Omitted channels hold their previous values. Include a recovery pose. For dances/walks, animate Hips, UpperLeg, LowerLeg, Foot, and Toes alternately with plant_feet=true (e.g. lift left knee: LeftUpperLeg [-30,0,10], LeftLowerLeg [55,0,0], LeftFoot [20,0,0], LeftToes [12,0,0])."),
   loop: z.boolean().default(false).describe("Whether to loop the animation continuously"),
+  plant_feet: z
+    .boolean()
+    .default(false)
+    .describe("Keep the supporting (lowest) foot or toe grounded on the floor automatically. Recommended true for dances, walks, squats, and kicks; false for jumps/flips."),
 };
 
 type Keyframe = z.infer<typeof keyframeSchema>;
@@ -126,6 +147,7 @@ const performSchema = {
   motion: z.string().optional().describe(MOTION_DESC),
   keyframes: animationSchema.keyframes.optional(),
   loop: animationSchema.loop,
+  plant_feet: animationSchema.plant_feet,
   duration: z
     .number()
     .positive()
@@ -163,7 +185,7 @@ export function registerCompanionTools(server: McpServer, relay: RelayClient) {
   registerTypedTool<{ name: string; duration?: number }>(
     server,
     "play_motion",
-    "Play a built-in full-body gesture (wave, thumbs_up, peace, clap, shrug, cheer, think, point, hips, cross_arms, hug, salto/backflip, frontflip, jump, spin, dance, bow, nod, shake, tilt). Use play_animation to choreograph variations.",
+    "Play a simple built-in gesture (wave/hi, thumbs_up, peace, clap, shrug, cheer, think, point, hips, cross_arms, hug, salto/backflip, frontflip, jump, spin, bow, nod, shake, tilt). For dances, walks, or creative full-body routines, choreograph with play_animation.",
     motionSchema,
     async ({ name, duration }) => {
       const result = await relay.sendCommand({
@@ -176,17 +198,22 @@ export function registerCompanionTools(server: McpServer, relay: RelayClient) {
 
   registerTypedTool<{
     bones?: Record<string, number[]>;
+    position?: number[];
+    rotation?: number[];
+    plant_feet: boolean;
     left_hand?: string;
     right_hand?: string;
     duration: number;
   }>(
     server,
     "set_pose",
-    "Directly pose any humanoid bones (hips, torso, neck, arms, legs, feet, fingers) and/or hand presets on the 3D companion for custom static full-body poses.",
+    "Directly pose any humanoid bones (hips, torso, neck, head, arms, legs, knees, feet, toes, fingers), optional root position/rotation, foot grounding, and hand presets on the 3D companion for custom full-body poses.",
     poseSchema,
-    async ({ bones, left_hand, right_hand, duration }) => {
-      const payload: Record<string, unknown> = { duration };
+    async ({ bones, position, rotation, plant_feet, left_hand, right_hand, duration }) => {
+      const payload: Record<string, unknown> = { duration, plant_feet };
       if (bones) payload.bones = bones;
+      if (position) payload.position = position;
+      if (rotation) payload.rotation = rotation;
       if (left_hand) payload.left_hand = left_hand;
       if (right_hand) payload.right_hand = right_hand;
       const result = await relay.sendCommand({
@@ -201,15 +228,16 @@ export function registerCompanionTools(server: McpServer, relay: RelayClient) {
     name: string;
     keyframes: Keyframe[];
     loop: boolean;
+    plant_feet: boolean;
   }>(
     server,
     "play_animation",
-    "Invent and play any custom multi-keyframe full-body animation (flips, dances, hugs, martial arts, custom gestures) using numeric joint angles, root position/rotation, hand presets, and expressions.",
+    "Invent and play any custom multi-keyframe full-body animation (flips, dances, walks, hugs, martial arts, custom gestures) using numeric joint angles (including hips, torso, legs, knees, feet, toes, head, arms, fingers), root position/rotation, plant_feet grounding, hand presets, and expressions.",
     animationSchema,
-    async ({ name, keyframes, loop }) => {
+    async ({ name, keyframes, loop, plant_feet }) => {
       const result = await relay.sendCommand({
         type: "animation",
-        payload: { name, keyframes, loop },
+        payload: { name, keyframes, loop, plant_feet },
       });
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     }
@@ -252,6 +280,7 @@ export function registerCompanionTools(server: McpServer, relay: RelayClient) {
     motion?: string;
     keyframes?: Keyframe[];
     loop: boolean;
+    plant_feet: boolean;
     duration?: number;
     look_x?: number;
     look_y?: number;
@@ -259,9 +288,9 @@ export function registerCompanionTools(server: McpServer, relay: RelayClient) {
   }>(
     server,
     "perform",
-    "Combine speech, expression, gaze, and optional motion/keyframes. When text is provided, gaze/motion/keyframes are bundled into speak so everything starts together with the audio. Prefer built-in IK motion presets (or omit motion/keyframes for normal chat so the natural speaking gesture plays); only compose custom keyframes when no preset fits. Keyframes override motion and duration.",
+    "Combine speech, expression, gaze, and optional motion/keyframes. When text is provided, gaze/motion/keyframes are bundled into speak so everything starts together with the audio. Use built-in motion presets for simple gestures (or omit motion/keyframes for normal chat so the natural speaking gesture plays); compose custom keyframes for creative full-body routines such as dances, walks, or custom choreography. Keyframes override motion and duration.",
     performSchema,
-    async ({ text, expression, intensity, motion, keyframes, loop, duration, look_x, look_y, look_z }) => {
+    async ({ text, expression, intensity, motion, keyframes, loop, plant_feet, duration, look_x, look_y, look_z }) => {
       const results: Record<string, unknown> = {};
 
       if (text) {
@@ -274,6 +303,7 @@ export function registerCompanionTools(server: McpServer, relay: RelayClient) {
           speakPayload.motion = motion ?? "custom";
           speakPayload.keyframes = keyframes;
           speakPayload.loop = loop;
+          speakPayload.plant_feet = plant_feet;
         } else if (motion) {
           speakPayload.motion = motion;
           if (duration !== undefined) speakPayload.duration = duration;
@@ -300,7 +330,7 @@ export function registerCompanionTools(server: McpServer, relay: RelayClient) {
       if (keyframes) {
         results.animation = await relay.sendCommand({
           type: "animation",
-          payload: { name: motion ?? "custom", keyframes, loop },
+          payload: { name: motion ?? "custom", keyframes, loop, plant_feet },
         });
       } else if (motion) {
         results.motion = await relay.sendCommand({
