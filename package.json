@@ -1,6 +1,6 @@
 {
   "name": "@utsei/nerve",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "MCP server connecting AI clients to Utsei 3D companions via utsei/core",
   "type": "module",
   "main": "dist/index.js",
