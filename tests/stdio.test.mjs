@@ -43,6 +43,7 @@ test("Nerve serves MCP over stdio", { timeout: 10_000 }, async (t) => {
   send({ method: "notifications/initialized" });
   send({ id: 2, method: "tools/list", params: {} });
   const { tools } = await receive(2);
+  assert.ok(tools.find((tool) => tool.name === "lift_leg")?.inputSchema.properties.high);
   for (const name of ["perform", "play_animation"]) {
     const tool = tools.find((tool) => tool.name === name);
     assert.ok(tool?.inputSchema.properties.keyframes, `${name} must accept keyframes`);
