@@ -97,3 +97,11 @@ Releases use semantic version tags such as `v1.0.0`. Before merging to
 number for fixes, the minor number for compatible features, and the major
 number for breaking changes. The release workflow skips versions that are
 already tagged.
+
+### Personal memory tools
+
+Enable `MEMORY_ENABLED=true` on your private Core instance. Nerve exposes
+`memory_search` for relevant facts, `memory_remember` for stable preferences
+and facts, and `memory_forget` to delete one by key. The MCP agent decides
+whether memory will help with the current request. Core stores the facts
+across app restarts and can also recall them during voice chat.

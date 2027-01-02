@@ -27,6 +27,23 @@ export class RelayClient {
     return response.json();
   }
 
+  async memory(request: { action: "search"; query: string } |
+    { action: "remember"; key: string; value: string } |
+    { action: "forget"; key: string }): Promise<unknown> {
+    const response = await fetch(`${this.baseUrl}/api/v1/memory`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(`Memory request failed (${response.status}): ${detail}`);
+    }
+
+    return response.json();
+  }
+
   async getStatus(): Promise<unknown> {
     const response = await fetch(`${this.baseUrl}/api/v1/status`);
     if (!response.ok) {

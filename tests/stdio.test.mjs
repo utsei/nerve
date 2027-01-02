@@ -49,6 +49,10 @@ test("Nerve serves MCP over stdio", { timeout: 10_000 }, async (t) => {
     assert.ok(tool?.inputSchema.properties.keyframes, `${name} must accept keyframes`);
   }
 
+  assert.equal(tools.find((tool) => tool.name === "memory_search")?.annotations.readOnlyHint, true);
+  assert.ok(tools.find((tool) => tool.name === "memory_remember")?.inputSchema.properties.value);
+  assert.equal(tools.find((tool) => tool.name === "memory_forget")?.annotations.destructiveHint, true);
+
   child.stdin.end();
   const [code, signal] = await exited;
   assert.equal(signal, null);
